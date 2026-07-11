@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scientific-image-editor"
+version = "0.1.0"
+description = "A lightweight desktop editor for scientific image scale bars and montages."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "Scientific Image Editor Contributors" }
+]
+dependencies = [
+  "PySide6>=6.6",
+  "Pillow>=10.0",
+  "numpy>=1.24",
+  "tifffile>=2023.7"
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=7.4",
+  "pyinstaller>=6.0"
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -p no:cacheprovider"

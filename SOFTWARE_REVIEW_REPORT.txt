@@ -1,0 +1,686 @@
+Scientific Image Editor 软件全面审阅报告
+
+生成日期: 2026-06-16
+工作区: D:\PNG
+报告文件: D:\PNG\SOFTWARE_REVIEW_REPORT.txt
+审阅范围: 当前主线源码 app、tests、README.md、pyproject.toml。backup、pytest 临时目录仅作为历史和环境参考，不作为当前运行主线。
+当前版本: pyproject.toml 中 scientific-image-editor 0.1.0
+运行入口: python -m app.main
+安装命令: pip install -e .
+开发安装: pip install -e ".[dev]"
+测试命令: python -m pytest -q
+版本控制状态: 2026-07-11 起为 Git 仓库（主分支 main），历史备份在 archive\ 目录（不入库）。此前变更仅记录于本报告第 2 章。
+
+1. 报告维护规则
+
+本报告是项目对接、审核、功能介绍、测试交接和后续变更追踪的基础文件。
+
+每次软件改动后必须更新本报告:
+- 在第 2 章“变更记录”追加一条记录。
+- 如果改动影响模块职责、数据流、功能范围、配置、依赖、测试或风险，需要同步更新第 3 章到第 9 章。
+- 如果改动只涉及文案、默认值、布局、测试、构建脚本或文档，也必须记录。
+- 如果新增模块，需要在第 5 章补充模块说明。
+- 如果新增或调整测试，需要在第 6 章补充测试覆盖说明和最新测试结果。
+- 如果未运行测试，需要明确写出原因和剩余风险。
+
+变更记录模板:
+日期:
+变更人:
+变更类型: 功能 / 修复 / 重构 / 文档 / 测试 / 配置 / 依赖 / 打包 / 其他
+涉及模块:
+涉及文件:
+需求或问题来源:
+变更摘要:
+接口或用户行为影响:
+数据安全影响:
+兼容性影响:
+验证命令和结果:
+未覆盖风险:
+审核状态:
+
+2. 变更记录
+
+[2026-07-11] 修复第二次全面审阅发现的 4 组问题并启用版本控制
+变更人: Claude
+变更类型: 修复 / 测试 / 配置 / 文档
+涉及模块: 标尺面板、拼图面板、主窗口、设置持久化、模板存储、测试基础设施、工作区
+涉及文件:
+- app\ui\scale_bar_panel.py（set_config / set_batch_export_config / set_calibration 改为原子更新：blockSignals 包裹 + 结束时单次 emit configChanged；“批量导出 DPI”标签改为“导出 DPI”）
+- app\ui\montage_panel.py（set_config 同样改为原子更新，控件写入拆分到 _apply_config_to_widgets）
+- app\ui\main_window.py（新增 _export_dpi_value：拼图导出用拼图 DPI，单图导出跟随“导出 DPI”设置，取值失败回退 current_export_dpi）
+- app\core\settings.py（新增 atomic_write_text：先写 .tmp 再 os.replace 原子替换；save_app_settings 使用之）
+- app\core\templates.py（_write_all 改用 atomic_write_text）
+- tests\conftest.py（新增 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES 隔离，模板测试文件与设置文件同样创建前清理、结束后删除）
+- tests\test_main_window_state.py（重写 test_export_current_passes_current_dpi 为拼图/单图两个场景；新增 set_config 单次信号、set_calibration 单次信号、应用模板不弹中间态警告共 4 个回归测试）
+- tests\test_settings.py、tests\test_templates.py（各新增原子写不残留 .tmp 文件的测试）
+- .gitignore（新增）
+- README.md（导出 DPI 行为说明；顺带删除第 80-81 行重复的 DPI 元数据说明）
+- 工作区: 新建 archive\ 并把 4 个历史备份目录移入；git init 主分支 main，首个提交纳入全部主线文件
+需求或问题来源: 用户要求修复 2026-07-11 全面审阅建议清单中的 1-4 项。
+变更摘要:
+- 信号风暴修复: 面板级 set_config 系列方法在写入控件期间阻断信号，结束后只发一次 configChanged。应用模板从约 50 次 configChanged（伴随 50 次写盘、多次全量重渲染、中间态错误弹窗）降为 3 次；测量校准从 3 次降为 1 次。中间态非法配置不再触达渲染路径，错误弹窗风暴消除。
+- 测试隔离修复: conftest 同时隔离设置与模板两个环境变量，模板测试不再可能落到项目根。
+- 原子写修复: settings.json 与 templates.json 统一经 atomic_write_text 写入，进程中断不再产生半截 JSON。
+- 单图导出 DPI 修复: “导出当前图像”现在跟随标尺页“导出 DPI”设置（原“批量导出 DPI”），拼图导出仍用拼图 DPI，不再固定 300。
+- 版本控制: git init（主分支 main，仓库级 user.name=gadpang8 / user.email=gadpang8@gmail.com，可自行修改）；.gitignore 排除 __pycache__、pytest 产物、archive\ 与被锁临时目录、用户 settings.json/templates.json。
+- 工作区: 4 个备份目录已移入 archive\（不入库）。16 个旧沙箱创建的空临时目录（pytest_tmp*、.pytest_tmp*、pytest-cache-files-*、codex_tmp_review）ACL 被锁，普通权限连改名都被拒，无法在本会话删除；已在 .gitignore 排除。管理员清除方法: 以管理员身份打开 PowerShell，在 D:\PNG 执行
+  foreach ($d in Get-ChildItem -Force -Directory -Filter "*pytest*") { takeown /F $d.FullName /R /D Y; icacls $d.FullName /reset /T; Remove-Item -Recurse -Force $d.FullName }
+  （codex_tmp_review 同理。）
+接口或用户行为影响:
+- 标尺页 DPI 输入框标签由“批量导出 DPI”改为“导出 DPI”，并同时作用于单图导出。
+- 应用模板/测量校准不再触发多次刷新和中间态错误弹窗。
+- 面板 set_config 现在总会发一次 configChanged（即使值未变化），调用方无需再手工触发刷新。
+数据安全影响: 无原始数据路径改动；原子写降低配置/模板文件损坏风险。
+兼容性影响: settings.json 与 templates.json 格式不变；.tmp 中间文件对旧版本不可见。
+验证命令和结果:
+- python -m pytest -q
+  结果: 199 passed in 3.28s（192 基线 - 1 重写 + 8 新增）。
+未覆盖风险: 未启动 GUI 人工验收标签文案与模板菜单交互；被锁临时目录待用户以管理员权限清除。
+审核状态: 待人工复核。
+
+[2026-07-11] 第二次全面审阅
+变更人: Claude
+变更类型: 文档 / 审阅
+涉及模块: 全项目（app、tests、README.md、pyproject.toml）
+涉及文件: SOFTWARE_REVIEW_REPORT.txt
+需求或问题来源: 用户要求对软件做一次全面审阅。
+变更摘要:
+- 通读全部 18 个主线源码文件与 11 个测试文件，复核数据安全原则、模块职责、信号流和测试覆盖。
+- 数据安全复核结论: original_array 全链路只读（load_image 只读、preview/scale_bar/montage 均在副本上操作）；单图导出防覆盖已打开原图；批量导出永不覆盖任何已存在文件。原则未被破坏。
+- 更新第 3-10 章，纳入 2026-07-06 新增的参数模板功能（app/core/templates.py、app/ui/template_manager_dialog.py、模板菜单）。
+- 新增审阅发现（详见第 8 章）:
+  - P2: 运行时对面板调用 set_config（应用模板、测量校准）会逐控件触发 configChanged，导致几十次 settings.json 写盘和预览全量重渲染；若拼图/标尺预览已激活，中间态非法配置（如行数先变、列数后变）会连续弹出多个错误对话框。
+  - P2: tests/conftest.py 只隔离 SCIENTIFIC_IMAGE_EDITOR_SETTINGS，未隔离 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES；测试中模板默认路径落到项目根 templates.json（当前无测试写入，暂未污染，但属隔离缺口）。
+  - P3: settings.json 与 templates.json 均为非原子直写，进程中断可能产生半截 JSON，加载时静默回退默认导致配置/模板全部丢失。
+  - P3: 单图“导出当前图像”DPI 固定 300（仅拼图后使用拼图 DPI），与批量导出 DPI 设置不一致。
+  - P3: configChanged 无防抖——批量文件名模板输入框每个按键都触发写盘和（预览激活时的）全量重渲染。
+  - P3: README 第 80-81 行 DPI 说明重复；create_montage 中 enumerate 的 index 未使用。
+接口或用户行为影响: 无业务代码改动，仅文档。
+数据安全影响: 无业务代码改动；复核确认数据安全原则完好。
+兼容性影响: 无。
+验证命令和结果:
+- python -m py_compile <app 下全部 18 个主线 py 文件>
+  结果: 通过，无输出。
+- python -m pytest -q
+  结果: 192 passed in 3.14s。
+- 检查项目根与 %APPDATA%\ScientificImageEditor: 无 stray templates.json，测试未污染用户配置。
+未覆盖风险: 未启动 GUI 做人工视觉验收；未做大图/大批量性能测试。
+审核状态: 待人工复核。
+
+[2026-07-06] 新增参数模板保存功能
+变更人: Claude
+变更类型: 功能 / 测试 / 文档
+涉及模块: 核心设置、模板存储、主窗口 UI
+涉及文件:
+- app\core\settings.py（新增公共函数 app_settings_from_dict，load_app_settings 复用之）
+- app\core\templates.py（新增：命名模板的读写/列举/删除/重命名）
+- app\ui\template_manager_dialog.py（新增：模板管理对话框，支持应用/重命名/删除）
+- app\ui\main_window.py（新增“模板”菜单：保存当前为模板、应用模板子菜单、管理模板）
+- tests\test_templates.py（新增测试）
+- README.md（新增 Templates 章节与功能条目）
+需求或问题来源: 用户要求添加模板保存功能，以保存并复用特定的参数模板。经确认，模板粒度为“整套参数”。
+变更摘要:
+- 模板保存完整的 AppSettings 快照（scale_bar + montage + batch_export），外加 created_at 时间戳。
+- 模板独立存储在与 settings.json 同目录的 templates.json，格式为 {模板名: payload}；路径可用环境变量 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES 覆盖。
+- 模板加载统一走 app_settings_from_dict，复用既有逐字段容错逻辑，坏 JSON、缺字段或类型错误的条目会回退到默认值而不抛异常。
+- GUI 新增“模板”菜单：保存当前为模板（重名弹覆盖确认，空名拒绝）、应用模板（动态子菜单，aboutToShow 时刷新）、管理模板对话框。
+接口或用户行为影响: 新增“模板”菜单及相关操作；未改动既有比例尺/拼图/导出行为；_persist_current_settings 重构为复用新的 _current_app_settings，行为不变。
+数据安全影响: 无。模板只保存 GUI 参数，不涉及原始图像数据；应用模板只改面板参数，不修改 original_array。
+兼容性影响: 向后兼容。settings.json 结构不变；templates.json 为新文件，缺失时视为空。
+验证命令和结果:
+- python -m pytest -q
+  结果: 192 passed in 3.25s（在原 183 基础上新增 9 个模板测试）。
+未覆盖风险: 未启动 GUI 进行人工视觉验收（菜单交互、对话框在真实 Qt 环境下的表现）。
+审核状态: 待人工复核。
+
+[2026-06-16] 初版全面审阅报告
+变更人: Codex
+变更类型: 文档 / 审阅基线
+涉及模块: 全项目
+涉及文件: SOFTWARE_REVIEW_REPORT.txt
+需求或问题来源: 用户要求全面审阅软件每个模块，建立 TXT 报告，并要求后续每次软件改动都写入报告。
+变更摘要:
+- 梳理当前项目定位、技术栈、功能范围、模块职责、测试覆盖、风险项和交接清单。
+- 建立后续变更记录规则和模板。
+- 明确当前目录不是 Git 仓库，后续需要依赖本报告或引入版本控制来追踪变更。
+接口或用户行为影响: 无业务代码改动。
+数据安全影响: 无业务代码改动。
+兼容性影响: 无业务代码改动。
+验证命令和结果:
+- python -m py_compile app\main.py app\io\image_loader.py app\core\calibration.py app\core\export.py app\core\font_utils.py app\core\image_model.py app\core\montage.py app\core\overlay_layout.py app\core\preview_renderer.py app\core\scale_bar.py app\core\settings.py app\ui\main_window.py app\ui\measurement_panel.py app\ui\montage_panel.py app\ui\preview_canvas.py app\ui\scale_bar_panel.py
+  结果: 通过，无输出。
+- python -m pytest -q
+  结果: 183 passed in 3.17s。
+未覆盖风险: 本次只新增报告，没有启动 GUI 进行人工视觉验收。
+审核状态: 待人工复核。
+
+3. 项目概览
+
+项目名称: Scientific Image Editor
+项目类型: Python 桌面端图像工具
+主要技术栈:
+- Python >= 3.10
+- PySide6 >= 6.6，用于桌面 GUI
+- Pillow >= 10.0，用于图像读写、绘制和字体
+- numpy >= 1.24，用于原始图像数组保存和预览转换
+- tifffile >= 2023.7，用于 TIFF 读取
+- pytest >= 7.4，用于测试
+- pyinstaller >= 6.0，作为开发和打包依赖，但当前未看到独立打包脚本
+
+核心定位:
+Scientific Image Editor 是一个轻量级科研图像初步整理工具，用于打开常见图像、保留原始数组、显示预览、添加校准标尺、绘制测量线、生成网格拼图，并导出派生图像。
+
+当前支持:
+- 打开 PNG、JPG、JPEG、TIF、TIFF。
+- 导入后立即显示第一张图像。
+- 图片列表切换时刷新中央预览。
+- 导入时保留 ImageItem.original_array，不在 load_image 中做归一化、增强、裁剪或缩放。
+- GUI 预览由 app/core/preview_renderer.py 生成，属于显示用派生图像。
+- 当前工作图像可导出 PNG、JPEG、TIFF。
+- GUI 导出时阻止覆盖已经打开的原始图片路径。
+- 标尺、拼图和批量导出配置保存到用户设置 JSON。
+- 整套参数（标尺 + 拼图 + 批量导出）可保存为命名模板并随时应用，存储在 templates.json。
+- 预览区支持 ImageJ 风格测量线，并可用测量线反向设置标尺校准。
+
+当前不支持或明确不作为 MVP 范围:
+- CZI、ND2、LIF、完整 OME-TIFF 工作流。
+- 多通道伪彩合成。
+- 高级亮度、对比度调整。
+- ROI 分析或定量分析。
+- 云同步、数据库、插件系统。
+
+4. 功能地图
+
+4.1 图像导入
+入口: app.io.image_loader.load_image
+输出: ImageItem
+原则: 只读文件、记录原始数组和元数据，不生成 display_image，不修改像素。
+支持格式: png、jpg、jpeg、tif、tiff。
+TIFF 策略: 优先 tifffile.imread；遇到缺失 imagecodecs 的压缩 TIFF 报错时回退 Pillow。
+
+4.2 预览显示
+入口: app.core.preview_renderer.render_preview_image
+输出: PIL.Image.Image
+原则: 从原始数组选择可显示平面或通道，必要时归一化到 uint8，只用于 GUI 显示和后续派生操作。
+注意: 多维数组、channel-first、channel-last 通过启发式判断，特殊科研数据需要额外验收。
+
+4.3 标尺
+核心: app.core.calibration、app.core.scale_bar
+UI: app.ui.scale_bar_panel.ScaleBarPanel
+窗口编排: app.ui.main_window.MainWindow
+能力:
+- 使用“已知真实长度 = 已知像素数”的校准模型。
+- 支持 nm、um、微米符号、mm、cm。
+- 计算标尺像素长度并绘制横线、文字、背景、边距。
+- 可预览、应用到当前图、批量导出。
+- 已应用标尺会缓存到 annotated_images，用于后续切图恢复和拼图。
+
+4.4 测量
+核心数据: app.core.image_model.MeasurementLine
+UI: app.ui.measurement_panel.MeasurementPanel
+画布交互: app.ui.preview_canvas.PreviewCanvas
+能力:
+- 仅测量标签页激活且测量工具勾选时开启。
+- 鼠标拖动创建测量线。
+- 拖动端点可调整。
+- Shift 拖动锁定水平、垂直或 45 度角。
+- 方向键微调端点，Shift 加速，Alt 精细移动。
+- 面板显示像素长度、实际长度、角度、Delta X / Delta Y 和端点坐标。
+- 可用当前测量线设置标尺校准。
+
+4.5 拼图
+核心: app.core.montage
+UI: app.ui.montage_panel.MontagePanel
+窗口编排: app.ui.main_window.MainWindow
+能力:
+- 支持 fixed_cell 和 image_pixels 两种尺寸模式。
+- 支持 contain、cover、stretch 三种适配模式。
+- 支持行列、水平间距、垂直间距、中间行组间距、外边距、背景色、DPI。
+- 支持按图片顺序指定面板位置，0 或空位表示留白。
+- 支持 a/b/c、(a)/(b)/(c)、自定义模板标签。
+- 标签位置基于实际放置图片 bbox，而不是整个 cell。
+- 默认使用已应用标尺版本，也可关闭。
+
+4.6 导出
+核心: app.core.export.export_image
+窗口入口: MainWindow._export_current、MainWindow._batch_export_scale_bars
+能力:
+- PNG、JPEG、TIFF 导出。
+- 支持 DPI 元数据。
+- JPEG 导出会把透明通道铺白后转 RGB。
+- GUI 单图导出会避免覆盖已打开原始文件。
+- 批量标尺导出支持格式、命名模板、DPI 和重名避让。
+- DPI 规则（2026-07-11 起）: 拼图导出用拼图面板 DPI；单图与批量导出跟随标尺页“导出 DPI”设置。
+
+4.7 设置持久化
+核心: app.core.settings
+数据对象: AppSettings、ScaleBarConfig、MontageConfig、BatchExportConfig
+默认路径:
+- Windows: %APPDATA%\ScientificImageEditor\settings.json
+- macOS: ~/Library/Application Support/ScientificImageEditor/settings.json
+- Linux: $XDG_CONFIG_HOME/ScientificImageEditor/settings.json 或 ~/.config/ScientificImageEditor/settings.json
+测试隔离环境变量: SCIENTIFIC_IMAGE_EDITOR_SETTINGS
+策略:
+- 加载失败、JSON 错误或字段非法时回退默认值。
+- 字段级别做类型、枚举、单位和 tuple 校验。
+- 保存使用 UTF-8 JSON，ensure_ascii=False。
+- 写入经 atomic_write_text 原子替换（2026-07-11 起），模板文件同样适用。
+
+4.8 参数模板
+核心: app.core.templates
+UI: 主窗口“模板”菜单 + app.ui.template_manager_dialog.TemplateManagerDialog
+默认路径: 与 settings.json 同目录的 templates.json，格式 {模板名: AppSettings 快照 + created_at}
+测试隔离环境变量: SCIENTIFIC_IMAGE_EDITOR_TEMPLATES
+能力:
+- 保存当前整套参数为命名模板（重名需确认覆盖，空名拒绝）。
+- 应用模板：动态子菜单列出全部模板，应用后写回三个面板并持久化一次。
+- 管理对话框：应用、重命名、删除。
+- 加载复用 settings 的逐字段容错逻辑（app_settings_from_dict），坏数据回退默认值。
+
+5. 模块审阅
+
+5.1 app/main.py
+职责: 应用启动入口，创建 QApplication，实例化 MainWindow 并进入 Qt 事件循环。
+对接重点: 运行命令为 python -m app.main。
+风险: 无命令行参数、日志、异常顶层处理；GUI 启动失败时主要依赖异常栈。
+
+5.2 app/core/image_model.py
+职责: 定义跨模块共享数据结构。
+主要对象:
+- ImageItem: 导入图片的路径、名称、原始数组、尺寸、dtype、shape、格式、PIL 模式、可选像素尺寸信息。
+- MeasurementLine: 测量线端点，计算 pixel_length 和 angle_degrees。
+- ScaleBarConfig: 标尺长度、校准、位置、颜色、文字、背景、边距配置。
+- MontageConfig: 拼图网格、尺寸模式、间距、DPI、标签、图片顺序配置。
+- BatchExportConfig: 批量导出格式、命名模板、DPI。
+- AppSettings: 保存三类配置。
+对接重点: 这是核心契约层，新增 UI 控件、设置项或测试时应优先更新这里。
+兼容性注意: pixel_size、pixel_unit、spacing_px、show_labels 是兼容旧配置的字段，新逻辑不应重新依赖旧字段。
+
+5.3 app/core/calibration.py
+职责: 长度单位归一化、单位换算、像素和真实长度互算。
+支持单位: nm、um、微米符号、micron、microns、mm、cm。
+关键函数:
+- normalize_unit
+- format_unit_for_display
+- convert_length_to_um
+- convert_length_from_um
+- calculate_real_length_from_px
+- calculate_scale_bar_px
+对接重点: 标尺长度和测量实际长度都依赖这里，新增单位必须同步测试。
+风险: 只接受长度大于 0 的校准值和标尺值；调用方需要把错误反馈给用户。
+
+5.4 app/core/preview_renderer.py
+职责: 从 ImageItem.original_array 生成 GUI 显示用 PIL 图像。
+关键函数:
+- render_preview_image
+- _select_preview_array
+- _array_to_preview_image
+- _normalize_to_uint8
+对接重点: 保证预览不修改 original_array。
+风险: 多维科研数据的通道和层选择依赖启发式；特殊 stack 或 channel 布局可能需要增加明确配置。
+
+5.5 app/core/scale_bar.py
+职责: 计算标尺布局并绘制到派生图片。
+关键对象:
+- ScaleBarLayout: line_bbox、text_bbox、element_bbox、background_bbox、text_draw_xy。
+关键函数:
+- draw_scale_bar
+- compute_scale_bar_layout
+- format_scale_bar_label
+- load_label_font
+对接重点: 布局计算和绘制分离，测试可直接验证 compute_scale_bar_layout。
+风险: 标尺过长、字体过大、背景和边距超过图片尺寸时会抛 ValueError。
+
+5.6 app/core/montage.py
+职责: 计算拼图布局、缩放图片、绘制拼图和标签。
+关键对象:
+- MontageLayout
+- MontagePlacement
+- FittedImageResult
+- MontageLabelLayout
+关键函数:
+- create_montage
+- compute_montage_layout
+- calculate_cell_bbox
+- fit_image_to_cell
+- generate_panel_label
+- compute_label_layout
+对接重点: fixed_cell 与 image_pixels 逻辑不同；图片顺序 image_order 只在生成时应用，后续参数实时刷新时保留旧顺序。
+风险: rows * columns 过大、大图过多时会产生大内存输出；当前无内存预算或进度条。
+
+5.7 app/core/export.py
+职责: 保存派生图片到 PNG、JPEG、TIFF，并可写 DPI。
+关键函数:
+- export_image
+- _prepare_jpeg_image
+- _normalize_dpi
+对接重点: JPEG 不支持透明时会铺白并转 RGB。
+风险: 只按文件后缀决定格式；调用方需要先确保路径和后缀符合预期。
+
+5.8 app/core/settings.py
+职责: 读取和保存应用设置 JSON，处理默认值和兼容字段。
+关键函数:
+- default_settings_path
+- load_app_settings
+- save_app_settings
+- _build_dataclass
+- _coerce_field_value
+对接重点: 新增配置字段后，需要在 AppSettings 或相关 Config 中添加字段，并确认 settings 测试覆盖。
+风险: 加载异常会静默回退默认值，用户可能不知道设置文件损坏。
+
+5.9 app/core/font_utils.py
+职责: 加载 Times New Roman 或兼容 serif 字体。
+关键函数:
+- load_serif_font
+- _font_candidates
+对接重点: 跨 Windows、macOS、Linux 提供候选字体和 fallback。
+风险: 不同系统字体会导致文字宽度和标签位置略有差异，视觉验收要覆盖目标系统。
+
+5.10 app/core/overlay_layout.py
+职责: 通用布局几何工具。
+关键对象和函数:
+- BBox
+- clamp
+- draw_rect
+- measure_text_bbox
+- place_anchor
+对接重点: scale_bar 和 montage 都依赖这里，修改时必须跑相关测试。
+
+5.11 app/io/image_loader.py
+职责: 读取图像文件并构建 ImageItem。
+关键函数:
+- load_image
+- _read_tiff
+- _read_pillow
+- _infer_dimensions
+对接重点: load_image 明确不生成预览，不修改原始数组。
+风险: 对 TIFF 维度推断依赖 pil_mode 和 shape；复杂科研 TIFF 需要样本测试。
+
+5.12 app/ui/main_window.py
+职责: 主窗口和用户流程编排。
+主要状态:
+- images: 已导入 ImageItem 列表。
+- annotated_images: 已应用标尺的派生图缓存，按图片 index 存。
+- measurement_lines: 每张图的测量线缓存。
+- current_index: 当前选中图片 index；生成拼图后为 None。
+- clean_preview_image: 未叠加当前预览效果的显示图。
+- current_working_image: 当前可导出的派生工作图。
+- generated_montage: 当前生成的拼图。
+- current_export_dpi: 当前导出 DPI。
+主要流程:
+- 打开图片: QFileDialog -> load_image -> list -> select_image -> render_current_image_preview。
+- 删除图片: 同步重建 images、annotated_images、measurement_lines。
+- 标尺预览和应用: 读取 ScaleBarPanel 配置 -> draw_scale_bar -> 刷新画布；应用时写入 annotated_images。
+- 批量导出: 对每张图 render_preview_image -> draw_scale_bar -> export_image -> 缓存结果。
+- 拼图: 读取 MontagePanel 配置 -> 渲染源图 -> create_montage -> 设置当前工作图。
+- 单图导出: getSaveFileName -> 补后缀 -> 防覆盖原图 -> export_image。
+- 测量联动: PreviewCanvas 发出测量线 -> MeasurementPanel 汇总 -> 可写入标尺校准。
+- 设置: 启动加载，控件变化和关闭时保存。
+对接重点: 这是当前耦合最高的模块，新增业务流程时应避免继续堆积过多状态分支。
+风险: GUI 文案和控件行为需要实际窗口验收；单元测试覆盖较多但不替代人工交互测试。
+
+5.13 app/ui/preview_canvas.py
+职责: 图片预览、缩放显示、测量线绘制和鼠标键盘交互。
+关键能力:
+- PIL 图像转 QPixmap。
+- 按 QLabel 尺寸等比缩放。
+- 将 QLabel 坐标和原图像素坐标互相映射。
+- 绘制测量线、端点、长度文字、放大镜。
+- 鼠标创建和拖动测量线。
+- 右键清除测量线。
+- 键盘方向键微调端点。
+对接重点: 坐标映射和显示区域计算是测量精度关键。
+风险: 极小图、大比例缩放、高 DPI 屏、Qt 版本差异都需要人工抽查。
+
+5.14 app/ui/scale_bar_panel.py
+职责: 标尺配置面板和批量导出配置面板。
+主要输出:
+- get_config -> ScaleBarConfig
+- get_batch_export_config -> BatchExportConfig
+主要信号:
+- preview_requested
+- apply_requested
+- batch_export_requested
+- configChanged
+对接重点: UI 控件默认值应和 ScaleBarConfig、BatchExportConfig 保持一致。
+原子更新约定（2026-07-11 起）: set_config、set_batch_export_config、set_calibration 在写控件时阻断信号，结束后单次 emit configChanged；MontagePanel.set_config 同理。新增批量写控件的方法必须遵守该约定。
+风险: 每个新增控件都需要同步 set_config、get_config、settings、测试。
+
+5.15 app/ui/montage_panel.py
+职责: 拼图配置面板。
+主要输出:
+- get_config -> MontageConfig
+主要信号:
+- generate_requested
+- configChanged
+关键逻辑:
+- image_order 输入解析，用户输入 1-based 编号，内部转 0-based index。
+- sizing_mode 为 image_pixels 时隐藏 cell_width 和 cell_height 控件。
+- 自定义标签模板仅在 custom 格式时显示。
+对接重点: 图片顺序不参与实时刷新，只有点击生成时应用。
+风险: 用户输入 image_order 的错误提示依赖 GUI 文案；需要人工验收。
+
+5.16 app/ui/measurement_panel.py
+职责: 测量控制面板和标尺校准入口。
+主要输出:
+- get_known_length
+- is_measurement_tool_enabled
+- line_coordinates_changed
+关键逻辑:
+- 显示像素长度、真实长度、角度、Delta X / Delta Y。
+- 端点坐标可编辑，并写回 PreviewCanvas。
+- 当前图尺寸变化时更新坐标输入范围。
+对接重点: 与 PreviewCanvas 双向同步时使用 _updating_coordinates 防止信号循环。
+风险: 坐标输入最大值使用图像宽高，是否允许等于 width/height 需要和像素坐标定义统一。
+
+5.17 包初始化文件
+文件:
+- app/__init__.py
+- app/core/__init__.py
+- app/io/__init__.py
+- app/ui/__init__.py
+职责: 包标记，目前无业务逻辑。
+
+5.18 app/core/templates.py（2026-07-06 新增）
+职责: 命名参数模板的读写、列举、删除、重命名。
+关键函数:
+- default_templates_path（支持 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES 覆盖）
+- list_templates / load_template / save_template / delete_template / rename_template
+对接重点: 模板内容就是 AppSettings 快照；加载统一走 settings.app_settings_from_dict 容错。
+风险: 非原子直写；坏文件整体回退空字典（模板全丢但不崩溃）。
+
+5.19 app/ui/template_manager_dialog.py（2026-07-06 新增）
+职责: 模板管理对话框，列表 + 应用/重命名/删除。
+对接重点: 应用通过 applied_template 属性回传主窗口，由 MainWindow._apply_template 统一执行。
+风险: 无自动化 GUI 测试，依赖人工验收。
+
+6. 测试覆盖和当前基线
+
+当前测试文件数量: 11
+当前主线源码 Python 文件数量: 22
+当前测试结果: python -m pytest -q，199 passed in 3.28s（2026-07-11 修复后）。
+当前编译检查: python -m py_compile 覆盖 app 下全部 18 个主线 Python 文件（含 templates.py、template_manager_dialog.py），结果通过。
+
+测试文件审阅:
+- tests/conftest.py: 通过 SCIENTIFIC_IMAGE_EDITOR_SETTINGS 与 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES 隔离设置和模板文件，避免污染用户真实配置与项目根目录。
+- tests/test_calibration.py: 覆盖单位归一化、微米符号、长度换算、标尺像素计算、非法值。
+- tests/test_image_loader.py: 覆盖 PNG、JPEG、uint16 TIFF、float TIFF、TIFF fallback、原始数组保留、 unsupported format。
+- tests/test_preview_renderer.py: 覆盖预览渲染不修改原始数组、返回 PIL 图像、特殊维度、标尺和拼图不改 original_array。
+- tests/test_scale_bar.py: 覆盖标尺默认值、标签、绘制长度、不改原图、位置、文字上下、背景、边距、非法配置。
+- tests/test_montage.py: 覆盖标签生成、固定单元格和实际像素尺寸模式、间距、图片顺序、fit mode、标签位置和背景。
+- tests/test_export.py: 覆盖 PNG、JPEG、TIFF、DPI、透明 JPEG 铺白、非法格式和非法 DPI。
+- tests/test_settings.py: 覆盖设置读写、非法 JSON 回退、字段级回退、浮点字段、枚举字段。
+- tests/test_preview_canvas.py: 覆盖预览坐标映射、测量线绘制、测量启停、端点拖动、Shift 锁角、键盘微调。
+- tests/test_main_window_state.py: 覆盖主窗口打开、选择、删除、标签顺序、测量交互、标尺缓存、批量导出、拼图刷新、设置持久化、导出保护和测量校准。
+- tests/test_templates.py: 覆盖模板保存/读取往返、排序、重名覆盖、删除、重命名、缺失返回 None、空名拒绝、坏 JSON 容错、部分字段回退默认。
+
+测试缺口:
+- 模板管理对话框（重命名/删除按钮流）无自动化测试；模板“保存/应用”主流程已有覆盖。
+- 没有真实 GUI 截图或人工视觉验收记录。
+- 没有大图、大批量图片、内存压力测试。
+- 没有真实科研仪器导出的复杂 TIFF 样本集测试。
+- 没有打包产物启动测试。
+- 没有跨平台字体和 DPI 视觉差异测试。
+- 没有自动化校验 README 与 UI 文案一致性。
+
+7. 数据流和状态流
+
+7.1 导入到预览
+用户选择文件
+-> MainWindow._open_images
+-> app.io.image_loader.load_image
+-> ImageItem.original_array 保存原始 numpy 数据
+-> MainWindow.select_image
+-> app.core.preview_renderer.render_preview_image
+-> PreviewCanvas.set_image
+
+7.2 标尺预览和应用
+ScaleBarPanel 控件
+-> ScaleBarConfig
+-> app.core.scale_bar.draw_scale_bar
+-> current_working_image / current_preview
+-> PreviewCanvas.set_image
+-> 如果是应用操作，写入 annotated_images[current_index]
+
+7.3 测量到校准
+PreviewCanvas 鼠标或键盘产生 MeasurementLine
+-> MainWindow._on_measurement_changed
+-> measurement_lines[current_index]
+-> MeasurementPanel.set_measurement_summary
+-> 用户输入已知长度并点击校准
+-> ScaleBarPanel.set_calibration
+-> 设置持久化
+
+7.4 拼图
+MontagePanel 控件
+-> MontageConfig
+-> MainWindow._render_montage
+-> 逐张图选择 annotated_images 或 render_preview_image
+-> app.core.montage.create_montage
+-> current_working_image / generated_montage
+-> PreviewCanvas.set_image
+
+7.5 导出
+current_working_image
+-> MainWindow._export_current 或 _batch_export_scale_bars
+-> app.core.export.export_image
+-> PNG / JPEG / TIFF 文件
+
+7.6 参数模板
+保存: 三个面板 get_config -> AppSettings -> app.core.templates.save_template -> templates.json
+应用: 模板菜单/管理对话框 -> load_template -> app_settings_from_dict 容错 -> 三个面板 set_config -> _persist_current_settings
+注意: 面板 set_config 为原子更新，应用一个模板共触发 3 次 configChanged（标尺、批量导出、拼图各一次），无中间态渲染。
+
+8. 审阅发现和风险清单
+
+[已解决 2026-07-11] P1 - 当前目录不是 Git 仓库
+处理: git init（主分支 main）并完成首个主线提交；.gitignore 已配置。本报告第 2 章继续作为业务级变更记录，与 git 提交历史互补。
+
+[部分解决 2026-07-11] P1 - 工作区包含大量备份和 pytest 临时目录
+处理: 4 个历史备份目录已移入 archive\（.gitignore 排除）；16 个旧沙箱创建的空临时目录（pytest_tmp*、.pytest_tmp*、pytest-cache-files-*、codex_tmp_review）ACL 被锁定，普通权限无法删除或移动，已用 .gitignore 排除。
+遗留: 需用户以管理员身份执行第 2 章 2026-07-11 修复记录中给出的 PowerShell 命令一次性清除。
+
+[已修复 2026-07-11] P2 - 运行时 set_config 触发信号风暴
+处理: ScaleBarPanel.set_config / set_batch_export_config / set_calibration 与 MontagePanel.set_config 改为原子更新（blockSignals 包裹控件写入，结束后单次 emit configChanged）。应用模板由约 50 次 configChanged 降为 3 次，中间态不再进入渲染路径，错误弹窗风暴消除。
+回归测试: test_scale_bar_panel_set_config_emits_config_changed_once、test_montage_panel_set_config_emits_config_changed_once、test_set_calibration_emits_config_changed_once、test_apply_template_does_not_warn_on_transient_montage_states。
+
+[已修复 2026-07-11] P2 - conftest 未隔离模板文件
+处理: conftest 同步设置并清理 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES（pytest_templates_runtime.json）。
+
+P2 - MainWindow 承担过多编排职责
+影响: 打开、删除、标尺、批量导出、拼图、导出、测量、设置都集中在一个类中，后续功能增加时维护成本会升高。
+建议: 后续可按 workflow 或 service 拆分，但应在测试保护下渐进拆分。
+
+P2 - 预览和 TIFF 维度判断依赖启发式
+影响: 多维 stack、多通道图像、特殊 channel 布局可能显示的不是用户预期层或通道。
+建议: 引入真实仪器样本测试；未来可增加显式通道/层选择 UI。
+
+P2 - 设置损坏时静默回退默认值
+影响: 用户配置丢失时可能不知道原因。
+建议: 后续可在 GUI 启动时提示“设置文件损坏，已恢复默认”并保留备份。
+
+[已修复 2026-07-11] P3 - settings.json / templates.json 非原子写
+处理: 新增 settings.atomic_write_text（写 .tmp 后 os.replace），settings 与 templates 保存统一走该函数。检测到损坏时备份原文件的增强未实施，风险已大幅降低。
+回归测试: test_save_app_settings_leaves_no_temp_file、test_save_template_leaves_no_temp_file。
+
+[已修复 2026-07-11] P3 - 单图导出 DPI 固定 300
+处理: 新增 MainWindow._export_dpi_value：拼图导出用拼图 DPI，单图导出跟随标尺页“导出 DPI”设置（原标签“批量导出 DPI”已更名）。
+回归测试: test_export_current_montage_passes_montage_dpi、test_export_current_single_image_follows_export_dpi_setting。
+
+P3 - configChanged 无防抖（2026-07-11 新增）
+现象: 每次 spinbox 步进、每个文本按键（批量文件名模板 textChanged）都触发 settings.json 写盘；预览激活时还触发标尺重绘或整幅拼图重渲染（所有源图 render_preview_image + create_montage）。
+影响: 大图或多图时参数调节明显卡顿。
+建议: 用 QTimer 做约 200ms 防抖后再持久化与重渲染。
+
+P3 - 文档与代码小瑕疵（2026-07-11 新增）
+- README 第 80-81 行 DPI 元数据说明重复，应删除旧行。
+- app/core/montage.py create_montage 中 for index, placement in enumerate(...) 的 index 未使用。
+- preview_canvas 的 _display_rect 用 round 而 Qt scaled 用 floor，极端缩放下坐标映射可能有约 1px 偏差（影响极小，记录备查）。
+
+P2 - 缺少打包和发布流程说明
+影响: pyinstaller 是 dev 依赖，但当前没有明确 spec、图标、版本号、发布目录和启动验证流程。
+建议: 新增打包脚本和发布清单后，更新本报告。
+
+P3 - 终端中文显示存在编码差异
+影响: 当前 PowerShell 输出中中文和微米符号可能显示为乱码，但 py_compile 与 pytest 均通过。交接时不能以当前终端渲染作为 UI 文案最终依据。
+建议: 用 UTF-8 aware 编辑器和实际 GUI 窗口检查文案；如果目标机器仍乱码，再统一修正文案和文件编码。
+
+P3 - 字体依赖会影响视觉一致性
+影响: Times New Roman 不存在时会 fallback，文字宽度和位置可能变化。
+建议: 打包时确认目标系统字体，或随包提供授权字体/固定 fallback 策略。
+
+P3 - 大图和批量图缺少性能边界
+影响: 拼图和批量标尺对大图会占用大量内存，当前无进度条、取消按钮和内存限制。
+建议: 后续增加性能测试、进度提示和异常恢复。
+
+9. 项目对接和审核清单
+
+接手环境:
+- Python 3.10 或以上。
+- 执行 pip install -e ".[dev]"。
+- 执行 python -m pytest -q，期望 199 passed 或根据后续变更记录更新。
+- 执行 python -m app.main 启动 GUI。
+
+主线目录:
+- app: 当前应用源码。
+- tests: 当前测试。
+- README.md: 用户级说明。
+- pyproject.toml: 项目元数据和依赖。
+
+非主线目录（均已被 .gitignore 排除）:
+- archive\: 4 个历史备份目录（2026-07-11 归档移入）。
+- pytest_tmp*、.pytest_tmp_*、pytest-cache-files-*、codex_tmp_review: 旧沙箱创建的空目录，ACL 锁定无法删除，待管理员清除（命令见第 2 章 2026-07-11 修复记录）。
+- __pycache__、.pytest_cache: 运行产物。
+
+审核重点:
+- 原始图像数据是否仍只保存在 ImageItem.original_array 且不被修改。
+- load_image 是否仍不做处理或生成 display_image。
+- 标尺、拼图、导出是否仍只操作派生图像。
+- GUI 是否仍阻止单图导出覆盖已打开原始文件。
+- 新配置是否可保存、可恢复、非法值可回退或提示。
+- 新 UI 控件是否有 get_config、set_config、settings 和测试覆盖。
+- 新图像处理功能是否明确区分“显示预览”和“原始数据”。
+- 所有新增格式和导出行为是否有测试。
+- 每次变更是否已写入本报告第 2 章。
+
+10. 后续建议
+
+短期:
+- [完成 2026-07-11] 启用版本控制（git init，主分支 main）。
+- [完成 2026-07-11] 归档备份目录到 archive\；被锁临时目录待管理员清除。
+- [完成 2026-07-11] 修复运行时 set_config 信号风暴。
+- [完成 2026-07-11] conftest 增加 SCIENTIFIC_IMAGE_EDITOR_TEMPLATES 隔离。
+- [完成 2026-07-11] settings.json / templates.json 改为原子写。
+- 以管理员权限清除被锁的空临时目录（命令见第 2 章 2026-07-11 修复记录）。
+- 对 GUI 文案做一次实际窗口验收，确认中文、微米符号、“导出 DPI”新标签和模板菜单交互正常。
+- 增加打包运行说明。
+
+中期:
+- 为真实科研 TIFF、灰度、16-bit、多页、多通道样本建立 sample_data 测试集。
+- 将 MainWindow 中批量导出、拼图、标尺和测量流程逐步拆为更小的服务或控制器。
+- 增加视觉回归或截图验收流程。
+
+长期:
+- 支持显式层/通道选择。
+- 支持更多科研文件格式前，先定义数据安全原则和测试样本。
+- 建立正式发布流程，包括版本号、变更日志、打包产物校验和回滚方式。

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# pytest
+.pytest_cache/
+pytest_settings_runtime.json
+pytest_templates_runtime.json
+
+# Legacy sandbox-locked temp dirs (cannot be deleted without admin; see SOFTWARE_REVIEW_REPORT.txt)
+pytest_tmp*/
+.pytest_tmp*/
+pytest-cache-files-*/
+codex_tmp_review/
+
+# Historical pre-git backups (archived, not mainline)
+archive/
+
+# Local user settings/templates that must never be committed
+settings.json
+templates.json
+
+# PyInstaller
+*.spec
