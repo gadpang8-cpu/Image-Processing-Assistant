@@ -1,6 +1,21 @@
 # Scientific Image Editor
 
+[![CI](https://github.com/gadpang8-cpu/Image-Processing-Assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/gadpang8-cpu/Image-Processing-Assistant/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Scientific Image Editor is a lightweight Python desktop tool for first-pass scientific figure preparation. It reads common image files without import-time processing, preserves original image arrays, shows display-only previews in the GUI, adds calibrated scale bars, creates grid montages, and exports derived working images.
+
+## Download
+
+When a Windows release is available, download the `windows-x64.zip` file from [GitHub Releases](https://github.com/gadpang8-cpu/Image-Processing-Assistant/releases), verify its SHA-256 checksum, extract the entire folder, and run `Image-Processing-Assistant.exe`.
+
+The source version requires Python 3.10 or newer:
+
+```bash
+python -m venv .venv
+python -m pip install .
+python -m app.main
+```
 
 ## Installation
 
@@ -136,3 +151,9 @@ pytest
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
+
+Third-party dependencies remain under their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Development Transparency
+
+This project uses AI-assisted development. All accepted changes remain subject to human review, automated tests, license checks, and the project's scientific-image data-safety principles.
