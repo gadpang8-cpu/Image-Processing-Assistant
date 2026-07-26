@@ -132,3 +132,7 @@ pytest
 - Advanced brightness or contrast adjustment.
 - ROI measurement or analysis.
 - Cloud sync, databases, or plugin systems.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
